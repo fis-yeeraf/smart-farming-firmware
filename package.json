@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "md5-file": "^5.0.0"
+  },
+  "name": "smart-farming",
+  "version": "1.0.0",
+  "main": "index.js",
+  "license": "MIT"
+}
