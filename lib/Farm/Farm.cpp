@@ -87,7 +87,7 @@ void Farm::loop()
     if (currentTime - lastSaveAttempt > 5000)
     {
       lastSaveAttempt = currentTime;
-      // saveConfig(false);
+      saveConfig(false);
       readyToSave = false;
       configStr = "";
     }

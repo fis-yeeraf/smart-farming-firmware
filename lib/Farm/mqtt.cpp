@@ -59,6 +59,8 @@ void Farm::callback(char *topic, byte *payload, unsigned int length)
   if (arrived("config/set"))
   {
     saveConfig(_message, false);
+    readyToSave = false; // drop pending updateConfig() changes so they don't overwrite this
+    configStr = "";
   }
 
   if (this->arrived("status/is_connected"))
