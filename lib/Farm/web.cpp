@@ -1,4 +1,5 @@
 #include <Farm.h>
+#include "web_index.h"
 
 // JSON API for the on-board control page. Every POST body is a JSON object.
 
@@ -153,4 +154,10 @@ void Farm::handleSettings()
   if (body.containsKey("autoclose"))
     setAutoClose(body["autoclose"].as<int>());
   handleStatus();
+}
+
+void Farm::handleIndex()
+{
+  server.sendHeader("Content-Encoding", "gzip");
+  server.send_P(200, PSTR("text/html; charset=utf-8"), (PGM_P)INDEX_GZ, INDEX_GZ_LEN);
 }

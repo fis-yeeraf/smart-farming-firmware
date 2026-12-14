@@ -224,6 +224,7 @@ protected:
   void sendError(int code, const char *field);
   bool readBody(JsonDocument &doc);
   void buildStatus(JsonObject root);
+  void handleIndex();
   void handleStatus();
   void handleTime();
   void handleMode();
