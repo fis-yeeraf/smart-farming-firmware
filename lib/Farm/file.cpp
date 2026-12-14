@@ -1,5 +1,19 @@
 #include <Farm.h>
 
+// Same order as Farm::CONFIG_KEY.
+static const char *const CONFIG_KEYS[] = {"humidity", "temperature", "distance", "autoclose", "otaUrl", "mode"};
+
+static void writeSlots(JsonArray arr, const Slot *slots)
+{
+  for (size_t i = 0; i < SLOT_COUNT; i++)
+  {
+    JsonObject o = arr.createNestedObject();
+    o["on"] = slots[i].on;
+    o["start"] = slots[i].start;
+    o["dur"] = slots[i].dur;
+  }
+}
+
 void Farm::initConfig()
 {
   if (!LittleFS.begin())
@@ -33,21 +47,15 @@ void Farm::initConfig()
   }
   else
   {
-    const char *configKeySTR[] = {
-        "humidity",
-        "temperature",
-        "distance",
-        "autoclose",
-        "otaUrl",
-        "mode"};
     DynamicJsonDocument configJson(2048);
 
-    configJson[configKeySTR[HUMIDITY]] = initHumidity;
-    configJson[configKeySTR[TEMPERATURE]] = initTemperate;
-    configJson[configKeySTR[PUMP_DISTANCE]] = pumpDistance;
-    configJson[configKeySTR[AUTOCLOSE]] = relayAutoClose;
-    configJson[configKeySTR[OTA_URL]] = otaURL;
-    configJson[configKeySTR[AUTOMATIC]] = isMode;
+    configJson[CONFIG_KEYS[HUMIDITY]] = initHumidity;
+    configJson[CONFIG_KEYS[TEMPERATURE]] = initTemperate;
+    configJson[CONFIG_KEYS[PUMP_DISTANCE]] = pumpDistance;
+    configJson[CONFIG_KEYS[AUTOCLOSE]] = relayAutoClose;
+    configJson[CONFIG_KEYS[OTA_URL]] = otaURL;
+    configJson[CONFIG_KEYS[AUTOMATIC]] = isMode;
+    writeSlots(configJson.createNestedArray("slots"), slots);
 
     saveConfig(configJson, false);
   }
@@ -55,20 +63,27 @@ void Farm::initConfig()
 
 void Farm::bindConfig(DynamicJsonDocument resJson)
 {
-  const char *configKeySTR[] = {
-      "humidity",
-      "temperature",
-      "distance",
-      "autoclose",
-      "otaUrl",
-      "mode"};
+  // Read only keys that are present, so a partial or older file keeps current values.
+  if (resJson.containsKey(CONFIG_KEYS[HUMIDITY]))
+    initHumidity = resJson[CONFIG_KEYS[HUMIDITY]].as<float>();
+  if (resJson.containsKey(CONFIG_KEYS[TEMPERATURE]))
+    initTemperate = resJson[CONFIG_KEYS[TEMPERATURE]].as<float>();
+  if (resJson.containsKey(CONFIG_KEYS[AUTOMATIC]))
+    isMode = (MODE)resJson[CONFIG_KEYS[AUTOMATIC]].as<int>();
+  if (resJson.containsKey(CONFIG_KEYS[PUMP_DISTANCE]))
+    pumpDistance = resJson[CONFIG_KEYS[PUMP_DISTANCE]].as<int>();
+  if (resJson.containsKey(CONFIG_KEYS[AUTOCLOSE]))
+    relayAutoClose = resJson[CONFIG_KEYS[AUTOCLOSE]].as<int>();
+  if (resJson.containsKey(CONFIG_KEYS[OTA_URL]))
+    otaURL = resJson[CONFIG_KEYS[OTA_URL]].as<String>();
 
-  initHumidity = static_cast<float>(resJson[configKeySTR[HUMIDITY]]);
-  initTemperate = static_cast<float>(resJson[configKeySTR[TEMPERATURE]]);
-  isMode = (MODE)resJson[configKeySTR[AUTOMATIC]];
-  pumpDistance = (int)resJson[configKeySTR[PUMP_DISTANCE]];
-  relayAutoClose = (int)resJson[configKeySTR[AUTOCLOSE]];
-  otaURL = (String)resJson[configKeySTR[OTA_URL]];
+  JsonArrayConst arr = resJson["slots"].as<JsonArrayConst>();
+  for (size_t i = 0; i < SLOT_COUNT && i < arr.size(); i++)
+  {
+    Slot s = {arr[i]["on"].as<bool>(), arr[i]["start"].as<uint16_t>(), arr[i]["dur"].as<uint16_t>()};
+    if (validSlot(s))
+      slots[i] = s;
+  }
 }
 
 DynamicJsonDocument Farm::readConfigFile()
@@ -97,41 +112,50 @@ DynamicJsonDocument Farm::readConfigFile()
   return configJson;
 }
 
-void Farm::updateConfig(CONFIG_KEY key, const char *value)
+DynamicJsonDocument Farm::stagedConfig()
 {
-  const char *configKeySTR[] = {
-      "humidity",
-      "temperature",
-      "distance",
-      "autoclose",
-      "otaUrl",
-      "mode"};
-  DynamicJsonDocument config(2048);
   if (configStr.length())
   {
     boolean err = false;
-    config = jsonParse(configStr.c_str(), &err);
-    if (err)
-    {
-      Serial.println("Failed to parse config file");
-      config = readConfigFile();
-    }
-    else
-    {
-      Serial.println("Read config");
-    }
+    DynamicJsonDocument staged = jsonParse(configStr.c_str(), &err);
+    if (!err)
+      return staged;
   }
-  else
-  {
-    config = readConfigFile();
-    Serial.println("Read file");
-  }
+  return readConfigFile();
+}
 
-  config[configKeySTR[key]] = value;
-  // saveConfig(config, false);
-  Serial.printf("Write content -> %s\n", toJson(config).c_str());
-  configStr = toJson(config);
+void Farm::stageConfig(JsonVariantConst doc)
+{
+  configStr = toJson(doc);
   readyToSave = true;
+}
+
+void Farm::updateConfig(CONFIG_KEY key, const char *value)
+{
+  DynamicJsonDocument config = stagedConfig();
+  config[CONFIG_KEYS[key]] = value;
+  stageConfig(config);
+}
+
+void Farm::setSlots(const Slot in[SLOT_COUNT])
+{
+  for (size_t i = 0; i < SLOT_COUNT; i++)
+    slots[i] = in[i];
+  DynamicJsonDocument config = stagedConfig();
+  config.remove("slots");
+  writeSlots(config.createNestedArray("slots"), slots);
+  stageConfig(config);
+}
+
+void Farm::mergeConfig(JsonObjectConst incoming)
+{
+  DynamicJsonDocument config = stagedConfig();
+  for (JsonPairConst kv : incoming)
+    config[kv.key()] = kv.value();
+  bindConfig(config);
+  saveConfig(toJson(config), false);
+  configStr = "";
+  readyToSave = false;
 }
 
 void Farm::saveConfig(JsonVariantConst sourceJson, bool restart)

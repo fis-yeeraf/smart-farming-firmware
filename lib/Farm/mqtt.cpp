@@ -58,9 +58,12 @@ void Farm::callback(char *topic, byte *payload, unsigned int length)
   }
   if (arrived("config/set"))
   {
-    saveConfig(_message, false);
-    readyToSave = false; // drop pending updateConfig() changes so they don't overwrite this
-    configStr = "";
+    boolean err = false;
+    DynamicJsonDocument incoming = jsonParse((char *)payload, &err);
+    if (err || !incoming.is<JsonObject>())
+      Serial.println("config/set: expected a JSON object");
+    else
+      mergeConfig(incoming.as<JsonObjectConst>());
   }
 
   if (this->arrived("status/is_connected"))
@@ -129,8 +132,7 @@ DynamicJsonDocument Farm::jsonParse(char *payload, boolean *err)
   {
     Serial.print(F("deserializeJson() failed with code "));
     Serial.println(error.c_str());
-    boolean _error = true;
-    err = &_error;
+    *err = true;
   }
 
   return reqJson;

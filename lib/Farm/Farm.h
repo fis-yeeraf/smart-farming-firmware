@@ -13,6 +13,7 @@
 #include <ESP8266WebServer.h>
 #include "FS.h"
 #include <LittleFS.h>
+#include <MistSlots.h>
 
 #define CONFIG_FILENAME F("/config.json")
 #define TIMEZONE 7 * 3600
@@ -93,6 +94,13 @@ public:
   void saveConfig(const String config, bool restart);
   void bindConfig(DynamicJsonDocument resJson);
   void updateConfig(CONFIG_KEY key, const char *value);
+  DynamicJsonDocument stagedConfig();
+  void stageConfig(JsonVariantConst doc);
+  void mergeConfig(JsonObjectConst incoming);
+
+  /* MISTING SLOTS */
+  Slot slots[SLOT_COUNT] = {};
+  void setSlots(const Slot in[SLOT_COUNT]);
 
   void setMode(int mode);
   bool isModeManual();
