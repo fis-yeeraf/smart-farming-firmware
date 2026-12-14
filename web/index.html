@@ -69,7 +69,7 @@ input:disabled{color:var(--g5);background:#f6f6f6}
 <main>
 <div class="bar"><h1>ควบคุมพ่นหมอก</h1><div class="clock">เวลาบอร์ด <b id="clock">--:--</b></div></div>
 <p class="warn" id="wNet" hidden>ติดต่อบอร์ดไม่ได้<small>ตรวจว่ามือถือต่อ WiFi “SMART FARMING”</small></p>
-<p class="warn" id="wTime" hidden>บอร์ดยังไม่รู้เวลา<small>ตารางพ่นหมอกยังไม่ทำงาน หน้านี้จะส่งเวลาจากมือถือให้อัตโนมัติ</small></p>
+<p class="warn" id="wTime" hidden>บอร์ดยังไม่รู้เวลา<small>ตารางพ่นหมอกยังไม่ทำงาน หน้านี้จะส่งเวลาจาก<span style="white-space:nowrap">มือถือ</span>ให้อัตโนมัติ</small></p>
 <p class="warn" id="wSensor" hidden>เซนเซอร์ผิดปกติ<small>หยุดพ่นตามความชื้น/อุณหภูมิ ตารางเวลายังทำงานปกติ</small></p>
 
 <div class="read">
@@ -151,7 +151,7 @@ function render(s){
   drawDay(dirty?formSlots():s.slots,now)}
 function sendTime(){return api('/api/time',{epoch:Math.floor(Date.now()/1000)}).catch(function(){})}
 function lost(){
-  $('#wNet').hidden=false;$('#hum').firstChild.nodeValue='--';$('#temp').firstChild.nodeValue='--';
+  $('#wNet').hidden=false;$('#clock').textContent='--:--';var t=$('#day b');if(t)t.remove();$('#hum').firstChild.nodeValue='--';$('#temp').firstChild.nodeValue='--';
   $('#pump').className='pump';$('#pumpTxt').textContent='ปั๊ม: —';
   document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',false)});
   $('#pOn').disabled=$('#pOff').disabled=true}
