@@ -69,7 +69,11 @@ void Farm::bindConfig(DynamicJsonDocument resJson)
   if (resJson.containsKey(CONFIG_KEYS[TEMPERATURE]))
     initTemperate = resJson[CONFIG_KEYS[TEMPERATURE]].as<float>();
   if (resJson.containsKey(CONFIG_KEYS[AUTOMATIC]))
-    isMode = (MODE)resJson[CONFIG_KEYS[AUTOMATIC]].as<int>();
+  {
+    int mode = resJson[CONFIG_KEYS[AUTOMATIC]].as<int>(); // also parses "1" as stored by updateConfig
+    if (mode >= MANUAL && mode <= TIMER) // config/set comes from a public broker
+      isMode = (MODE)mode;
+  }
   if (resJson.containsKey(CONFIG_KEYS[PUMP_DISTANCE]))
     pumpDistance = resJson[CONFIG_KEYS[PUMP_DISTANCE]].as<int>();
   if (resJson.containsKey(CONFIG_KEYS[AUTOCLOSE]))
@@ -180,9 +184,9 @@ void Farm::saveConfig(JsonVariantConst sourceJson, bool restart)
     Serial.println("WriteConfigFile -> file written");
     Serial.printf("Write content -> %s\n", json.c_str());
     publish("config/list", json.c_str());
-    delay(2000);
     if (restart)
     {
+      delay(2000);
       ESP.restart();
     }
   }
@@ -207,9 +211,9 @@ void Farm::saveConfig(bool restart)
     Serial.println("WriteConfigFile -> file written");
     Serial.printf("Write content -> %s\n", configStr.c_str());
     publish("config/list", configStr.c_str());
-    delay(2000);
     if (restart)
     {
+      delay(2000);
       ESP.restart();
     }
   }
@@ -234,9 +238,9 @@ void Farm::saveConfig(const String config, bool restart)
     Serial.println("WriteConfigFile -> file written");
     Serial.printf("Write content -> %s\n", config.c_str());
     publish("config/list", config.c_str());
-    delay(2000);
     if (restart)
     {
+      delay(2000);
       ESP.restart();
     }
   }

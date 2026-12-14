@@ -152,7 +152,7 @@ void Farm::runTimerMode()
       struct tm *t = localtime(&now);
       slotNow = slotActive(slots, SLOT_COUNT, t->tm_hour * 60 + t->tm_min);
     }
-    if (slotNow && !was)
+    if (slotNow) // level-based: re-assert every second (on() is idempotent)
     {
       on("PUMP");
       // pumpOnWithValve("PUMP", "VALVE"); // enable if plumbing needs the valve

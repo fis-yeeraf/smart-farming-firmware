@@ -102,7 +102,7 @@ public:
   void mergeConfig(JsonObjectConst incoming);
 
   /* MISTING SLOTS */
-  Slot slots[SLOT_COUNT] = {};
+  Slot slots[SLOT_COUNT] = {DEFAULT_SLOT, DEFAULT_SLOT, DEFAULT_SLOT, DEFAULT_SLOT};
   void setSlots(const Slot in[SLOT_COUNT]);
 
   void setMode(int mode);

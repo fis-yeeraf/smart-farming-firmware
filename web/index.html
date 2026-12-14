@@ -106,8 +106,8 @@ input:disabled{color:var(--g5);background:#f6f6f6}
 <div class="fields">
 <label>พ่นเมื่อความชื้นต่ำกว่า (%)<input type="number" name="humidity" min="0" max="100" step="0.1" inputmode="decimal"></label>
 <label>หรืออุณหภูมิสูงกว่า (°C)<input type="number" name="temperature" min="0" max="60" step="0.1" inputmode="decimal"></label>
-<label>พ่นห่างกันอย่างน้อย (นาที)<input type="number" name="distance" min="0" step="1" inputmode="numeric"></label>
-<label>ปิดเองหลังเปิด (นาที)<input type="number" name="autoclose" min="0" step="1" inputmode="numeric"></label>
+<label>พ่นห่างกันอย่างน้อย (นาที)<input type="number" name="distance" min="0" max="1440" step="1" inputmode="numeric"></label>
+<label>ปิดเองหลังเปิด (นาที)<input type="number" name="autoclose" min="0" max="1440" step="1" inputmode="numeric"></label>
 </div>
 <button type="submit" class="btn save">บันทึกการตั้งค่า</button>
 <p id="msg" role="status"></p>
@@ -117,7 +117,7 @@ input:disabled{color:var(--g5);background:#f6f6f6}
 <script>
 var $=function(s){return document.querySelector(s)},S=null,dirty=false,TZ=7*3600;
 var HINT=['สั่งเปิด/ปิดปั๊มได้ด้วยปุ่มด้านล่าง','พ่นเมื่อความชื้นหรืออุณหภูมิเกินเกณฑ์','พ่นตามตารางเวลา และพ่นเพิ่มเมื่อเกินเกณฑ์'];
-var ERR={slots:'ตารางเวลาไม่ถูกต้อง (ระยะเวลา 1–120 นาที)',humidity:'ความชื้นต้องอยู่ระหว่าง 0–100',temperature:'อุณหภูมิต้องอยู่ระหว่าง 0–60',distance:'ระยะห่างต้องไม่ติดลบ',autoclose:'เวลาปิดเองต้องไม่ติดลบ'};
+var ERR={slots:'ตารางเวลาไม่ถูกต้อง (ระยะเวลา 1–120 นาที)',humidity:'ความชื้นต้องอยู่ระหว่าง 0–100',temperature:'อุณหภูมิต้องอยู่ระหว่าง 0–60',distance:'ระยะห่างต้องอยู่ระหว่าง 0–1440 นาที',autoclose:'เวลาปิดเองต้องอยู่ระหว่าง 0–1440 นาที'};
 var slotsEl=$('#slots');
 for(var i=0;i<4;i++)slotsEl.insertAdjacentHTML('beforeend','<div class="slot"><label class="chk"><input type="checkbox" name="on'+i+'">ช่อง '+(i+1)+'</label><input type="time" name="start'+i+'" aria-label="เวลาเริ่มช่อง '+(i+1)+'"><span class="dur"><input type="number" name="dur'+i+'" min="1" max="120" inputmode="numeric" aria-label="จำนวนนาทีช่อง '+(i+1)+'">นาที</span></div>');
 var F=$('#f');

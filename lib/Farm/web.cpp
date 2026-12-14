@@ -126,11 +126,8 @@ void Farm::handleSettings()
     for (size_t i = 0; i < SLOT_COUNT; i++)
     {
       JsonVariant s = slotsIn[i];
-      if (!s["on"].is<bool>() || !s["start"].is<int>() || !s["dur"].is<int>() ||
-          s["start"].as<int>() < 0 || s["dur"].as<int>() < 0)
-        return sendError(400, "slots");
-      parsed[i] = {s["on"].as<bool>(), (uint16_t)s["start"].as<int>(), (uint16_t)s["dur"].as<int>()};
-      if (!validSlot(parsed[i]))
+      if (!s["on"].is<bool>() || !s["start"].is<long>() || !s["dur"].is<long>() ||
+          !slotFromInput(s["on"].as<bool>(), s["start"].as<long>(), s["dur"].as<long>(), parsed[i]))
         return sendError(400, "slots");
     }
   }
@@ -138,9 +135,10 @@ void Farm::handleSettings()
     return sendError(400, "humidity");
   if (body.containsKey("temperature") && !numberIn(body["temperature"], 0, 60))
     return sendError(400, "temperature");
-  if (body.containsKey("distance") && !(body["distance"].is<int>() && body["distance"].as<int>() >= 0))
+  // Minutes; capped so the "minutes * 60000" int math in the relay timers can't overflow.
+  if (body.containsKey("distance") && !(body["distance"].is<int>() && numberIn(body["distance"], 0, 1440)))
     return sendError(400, "distance");
-  if (body.containsKey("autoclose") && !(body["autoclose"].is<int>() && body["autoclose"].as<int>() >= 0))
+  if (body.containsKey("autoclose") && !(body["autoclose"].is<int>() && numberIn(body["autoclose"], 0, 1440)))
     return sendError(400, "autoclose");
 
   if (!slotsIn.isNull())

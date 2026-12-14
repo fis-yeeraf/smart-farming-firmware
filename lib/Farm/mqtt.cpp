@@ -121,12 +121,14 @@ void Farm::callback(char *topic, byte *payload, unsigned int length)
   }
 }
 
-DynamicJsonDocument Farm::jsonParse(const char *payload, boolean *error)
+DynamicJsonDocument Farm::jsonParse(char *payload, boolean *error)
 {
-  return jsonParse((char *)payload, error);
+  return jsonParse((const char *)payload, error);
 }
 
-DynamicJsonDocument Farm::jsonParse(char *payload, boolean *err)
+// Parses from a const pointer so ArduinoJson copies strings: the document must outlive
+// the source buffer (e.g. readConfigFile returns it after its String is freed).
+DynamicJsonDocument Farm::jsonParse(const char *payload, boolean *err)
 {
   DynamicJsonDocument reqJson(2048);
   auto error = deserializeJson(reqJson, payload);

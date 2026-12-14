@@ -28,10 +28,24 @@ void Farm::initWiFi()
 }
 
 // Non-blocking STA retry: async scan every 5 min while disconnected, then join the first known SSID.
+// After 60 s down, stop the SDK's own reconnect loop: its channel hopping drops AP clients.
+static unsigned long staDownSince = 0;
+
 void Farm::wifiReconnect()
 {
   if (WiFi.status() == WL_CONNECTED)
+  {
+    staDownSince = 0;
     return;
+  }
+  if (staDownSince == 0)
+    staDownSince = millis();
+  if (WiFi.getAutoReconnect() && millis() - staDownSince > 60000)
+  {
+    Serial.println("Router gone: stop STA retries, keep AP");
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(); // station only; the AP stays up
+  }
   static unsigned long lastScan = 0;
   int n = WiFi.scanComplete();
   if (n == WIFI_SCAN_RUNNING)
@@ -43,6 +57,8 @@ void Farm::wifiReconnect()
         if (WiFi.SSID(i) == key.ssid)
         {
           Serial.printf("Joining %s\n", key.ssid);
+          WiFi.setAutoReconnect(true);
+          staDownSince = millis();
           WiFi.begin(key.ssid, key.password);
           WiFi.scanDelete();
           return;
