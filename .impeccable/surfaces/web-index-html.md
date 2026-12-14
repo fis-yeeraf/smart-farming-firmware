@@ -19,4 +19,4 @@ STORY: Top: are we misting, and is anything stopping it? Then: what mode? Then: 
 MEMORABLE MOMENT: The 24-hour strip: four slots as teal segments on a grey day bar, a dark tick at the board's current time. You see today's misting at a glance.
 STATES: time unknown, sensor error, board unreachable, pump on/off, MANUAL-only pump buttons disabled with reason, save success, per-field 400 error.
 AVOID: icons-as-decoration, rounded pill buttons, gradients, modals, motion beyond 150 ms state changes.
-seed: none (pinned) — the approved spec fixes the screen's structure.
+seed: none (pinned) — pinned by the request: "Style from DESIGN.md palette only (no brand). Sections: status bar with time + warnings, live temp/humidity readings, mode switch MANUAL/AUTO/TIMER, pump on/off (MANUAL only), 4 daily slots, thresholds/distance/autoclose, Save." and by the approved spec.

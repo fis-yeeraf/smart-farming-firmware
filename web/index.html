@@ -27,7 +27,7 @@ section{padding:32px 0;border-top:1px solid var(--g1)}
 .num{font-size:48px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .num span{font-size:20px;font-weight:400;color:var(--g5);margin-left:4px}
 .lbl{font-size:15px;color:var(--g5);margin-top:8px}
-.pump{display:flex;align-items:center;gap:12px;padding:16px;margin-top:16px;background:var(--g1);font-weight:700}
+.pump{display:flex;align-items:center;gap:12px;padding:16px;margin-top:16px;border-top:1px solid var(--g1);border-bottom:1px solid var(--g1);font-weight:700}
 .pump.on{background:var(--teal)}
 .dot{width:14px;height:14px;border:2px solid var(--ink);flex:none}
 .on .dot{background:var(--ink)}
@@ -44,9 +44,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--deep);outline-o
 .btn.alt{background:#fff;color:var(--deep);border:1px solid var(--deep)}
 .btn:hover:not(:disabled){background:#00525d;color:#fff}
 .btn:disabled{background:var(--g1);color:var(--g5);border-color:var(--g1);cursor:not-allowed}
-.day{position:relative;height:28px;background:var(--g1);margin:0 0 4px}
-.day i{position:absolute;top:0;bottom:0;min-width:6px;background:var(--teal)}
-.day b{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--ink)}
+.day{position:relative;height:36px;background:var(--g1);margin:0 0 4px}
+.day i{position:absolute;top:0;bottom:0;min-width:6px;background:var(--deep)}
+.day b{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;background:var(--ink)}
 .ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--g5);font-variant-numeric:tabular-nums;margin-bottom:24px}
 .slot{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--g1)}
 .slot label.chk{display:flex;align-items:center;gap:8px;min-height:48px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -68,8 +68,8 @@ input:disabled{color:var(--g5);background:#f6f6f6}
 <body>
 <main>
 <div class="bar"><h1>ควบคุมพ่นหมอก</h1><div class="clock">เวลาบอร์ด <b id="clock">--:--</b></div></div>
-<p class="warn" id="wNet" hidden>ติดต่อบอร์ดไม่ได้<small>ตรวจว่ามือถือต่อ WiFi “SMART FARMING” อยู่</small></p>
-<p class="warn" id="wTime" hidden>บอร์ดยังไม่รู้เวลา<small>ตารางพ่นหมอกยังไม่ทำงาน กำลังส่งเวลาจากมือถือ…</small></p>
+<p class="warn" id="wNet" hidden>ติดต่อบอร์ดไม่ได้<small>ตรวจว่ามือถือต่อ WiFi “SMART FARMING”</small></p>
+<p class="warn" id="wTime" hidden>บอร์ดยังไม่รู้เวลา<small>ตารางพ่นหมอกยังไม่ทำงาน หน้านี้จะส่งเวลาจากมือถือให้อัตโนมัติ</small></p>
 <p class="warn" id="wSensor" hidden>เซนเซอร์ผิดปกติ<small>หยุดพ่นตามความชื้น/อุณหภูมิ ตารางเวลายังทำงานปกติ</small></p>
 
 <div class="read">
@@ -149,9 +149,15 @@ function render(s){
   $('#pOn').disabled=$('#pOff').disabled=s.mode!==0;
   if(!dirty)fill(s);
   drawDay(dirty?formSlots():s.slots,now)}
-function poll(){api('/api/status').then(render).catch(function(){$('#wNet').hidden=false})}
+function sendTime(){return api('/api/time',{epoch:Math.floor(Date.now()/1000)}).catch(function(){})}
+function lost(){
+  $('#wNet').hidden=false;$('#hum').firstChild.nodeValue='--';$('#temp').firstChild.nodeValue='--';
+  $('#pump').className='pump';$('#pumpTxt').textContent='ปั๊ม: —';
+  document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',false)});
+  $('#pOn').disabled=$('#pOff').disabled=true}
+function poll(){api('/api/status').then(function(s){render(s);if(!s.timeKnown)sendTime()}).catch(lost)}
 function msg(t,err){var m=$('#msg');m.textContent=t;m.className=err?'err':''}
-document.querySelectorAll('[data-mode]').forEach(function(b){b.onclick=function(){api('/api/mode',{mode:+b.dataset.mode}).then(render).catch(function(){$('#wNet').hidden=false})}});
+document.querySelectorAll('[data-mode]').forEach(function(b){b.onclick=function(){api('/api/mode',{mode:+b.dataset.mode}).then(render).catch(lost)}});
 $('#pOn').onclick=function(){api('/api/pump',{on:true}).then(render).catch(poll)};
 $('#pOff').onclick=function(){api('/api/pump',{on:false}).then(render).catch(poll)};
 F.oninput=function(e){dirty=true;msg('');if(e.target.name&&e.target.name.indexOf('on')===0)syncSlots();e.target.classList.remove('bad');if(S)drawDay(formSlots(),null)};
@@ -161,7 +167,7 @@ F.onsubmit=function(e){e.preventDefault();
   api('/api/settings',b).then(function(s){dirty=false;render(s);msg('บันทึกแล้ว')}).catch(function(j){
     if(j&&j.error){msg(ERR[j.error]||'ค่าที่กรอกไม่ถูกต้อง',1);if(j.error==='slots')document.querySelectorAll('#slots [name^=dur]').forEach(function(x){if(!(x.value>=1&&x.value<=120))x.classList.add('bad')});else if(F[j.error])F[j.error].classList.add('bad')}
     else msg('บันทึกไม่สำเร็จ ติดต่อบอร์ดไม่ได้',1)})};
-api('/api/time',{epoch:Math.floor(Date.now()/1000)}).catch(function(){}).then(poll);
+sendTime().then(poll);
 setInterval(poll,3000);
 </script>
 </body>
