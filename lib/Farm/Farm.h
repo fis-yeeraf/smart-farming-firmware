@@ -219,6 +219,17 @@ protected:
   ESP8266WebServer server;
   void scanWifiHandler();
 
+  /* JSON API (web.cpp) */
+  void sendJson(int code, JsonVariantConst doc);
+  void sendError(int code, const char *field);
+  bool readBody(JsonDocument &doc);
+  void buildStatus(JsonObject root);
+  void handleStatus();
+  void handleTime();
+  void handleMode();
+  void handlePump();
+  void handleSettings();
+
   // TIME
   void timeNow();
 };
