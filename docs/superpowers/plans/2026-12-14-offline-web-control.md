@@ -4,7 +4,7 @@
 
 **Goal:** The ESP8266 serves its own gzipped control page over an always-on AP and runs 4 daily misting slots (TIMER mode) using phone-supplied time when there is no internet.
 
-**Architecture:** Pure slot logic lives in a header-only `lib/Schedule` (unit-tested on the host). `Farm` gains config for slots, a time source flag, sensor health, TIMER-mode control, and a JSON HTTP API on the existing `ESP8266WebServer`. The page is one HTML file gzipped at build time by a PlatformIO pre-script into a PROGMEM array.
+**Architecture:** Pure slot logic lives in a header-only `lib/MistSlots` (unit-tested on the host). `Farm` gains config for slots, a time source flag, sensor health, TIMER-mode control, and a JSON HTTP API on the existing `ESP8266WebServer`. The page is one HTML file gzipped at build time by a PlatformIO pre-script into a PROGMEM array.
 
 **Tech Stack:** PlatformIO, ESP8266 Arduino core 3.1.2 (`framework-arduinoespressif8266` 3.30102.0), ArduinoJson 6.21, PubSubClient 2.8, `ESP8266WebServer`, Unity (`pio test -e native`), Python stdlib `gzip`.
 
@@ -36,12 +36,12 @@
 ### Task 1: Slot logic + host test env
 
 **Files:**
-- Create: `lib/Schedule/Schedule.h`
+- Create: `lib/MistSlots/MistSlots.h`
 - Create: `test/test_schedule/test_main.cpp`
 - Modify: `platformio.ini` (add `[env:native]`)
 
 **Interfaces:**
-- Produces (in `Schedule.h`, no Arduino includes, `<stdint.h>`/`<stddef.h>` only):
+- Produces (in `MistSlots.h`, no Arduino includes, `<stdint.h>`/`<stddef.h>` only):
   - `struct Slot { bool on; uint16_t start; uint16_t dur; };`
   - `constexpr size_t SLOT_COUNT = 4;`
   - `inline bool validSlot(const Slot &s)` — true iff `start <= 1439 && dur >= 1 && dur <= 120`.
@@ -55,7 +55,7 @@ platform = native
 test_framework = unity
 ```
 
-- [ ] **Step 2: Write failing tests** in `test/test_schedule/test_main.cpp` (Unity, `#include <Schedule.h>`):
+- [ ] **Step 2: Write failing tests** in `test/test_schedule/test_main.cpp` (Unity, `#include <MistSlots.h>`):
   - `test_inside_and_edges`: slot `{true,360,10}` → 359 false, 360 true, 369 true, 370 false.
   - `test_disabled_slot_ignored`: `{false,360,10}` at 365 → false.
   - `test_wraps_midnight`: `{true,1430,20}` → 1429 false, 1439 true, 0 true, 9 true, 10 false.
@@ -65,9 +65,9 @@ test_framework = unity
 - [ ] **Step 3: Run, expect failure**
 
 Run: `pio test -e native`
-Expected: compile error, `Schedule.h` not found.
+Expected: compile error, `MistSlots.h` not found.
 
-- [ ] **Step 4: Implement `lib/Schedule/Schedule.h`** per the Interfaces block.
+- [ ] **Step 4: Implement `lib/MistSlots/MistSlots.h`** per the Interfaces block.
 
 - [ ] **Step 5: Run, expect pass**
 
@@ -92,7 +92,7 @@ Run: `pio test -e native` → `5 test cases: 5 succeeded`. Then `pio run -e node
   - `void mergeConfig(JsonObjectConst incoming);`: copies every key from `incoming` into `stagedConfig()`, calls `bindConfig`, then `saveConfig(String, false)` immediately and clears `configStr`/`readyToSave`.
   - `bindConfig` reads each key **only if present** (`containsKey`) and reads `slots` into `slots[]`, keeping only entries that pass `validSlot`.
 
-- [ ] **Step 1:** `#include <Schedule.h>` in `Farm.h`. Add the members above, and move the three `configKeySTR[]` copies in `file.cpp` into one file-level `static const char *const CONFIG_KEYS[]` (same order as `CONFIG_KEY`).
+- [ ] **Step 1:** `#include <MistSlots.h>` in `Farm.h`. Add the members above, and move the three `configKeySTR[]` copies in `file.cpp` into one file-level `static const char *const CONFIG_KEYS[]` (same order as `CONFIG_KEY`).
 - [ ] **Step 2:** Rewrite `updateConfig(key, value)` as `auto c = stagedConfig(); c[CONFIG_KEYS[key]] = value; stageConfig(c);`.
 - [ ] **Step 3:** Fix `jsonParse` so it sets `*err = true` on failure (today it assigns a local pointer). Callers already check `err`.
 - [ ] **Step 4:** In `mqtt.cpp` `config/set`, replace `saveConfig(_message,false)` and the two clearing lines with: parse; if parse fails or the root isn't an object, log and return; else `mergeConfig(doc.as<JsonObjectConst>())`. The setters (`setHumidity`, `setTemperature`, `setDistance`, `setAutoClose`, `setMode`, `setOtaURL`) already set the member before staging. Keep that.
