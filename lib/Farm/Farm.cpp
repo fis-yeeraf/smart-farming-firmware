@@ -67,12 +67,13 @@ void Farm::loop()
   unsigned long currentMillis = millis();
   if (!connected() && WiFi.status() == WL_CONNECTED)
   {
-    if (currentMillis - lastReconnectAttempt > 10000 || lastReconnectAttempt == 0)
+    if (currentMillis - lastReconnectAttempt > mqttRetryMs || lastReconnectAttempt == 0)
     {
       lastReconnectAttempt = currentMillis;
       mqttReconnect(); // Try to reconnect
     }
   }
+  wifiReconnect();
   _client.loop();
   server.handleClient();
   MDNS.update();

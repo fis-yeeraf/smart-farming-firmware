@@ -3,6 +3,8 @@
 void Farm::initMqtt()
 {
   _client.setServer(mqttServer, mqttPort);
+  _client.setSocketTimeout(2); // keep loop() responsive when there is no internet
+  _wiFiClient.setTimeout(2000);
   _client.setCallback([this](char *topic, byte *payload, unsigned int length)
                       { this->callback(topic, payload, length); });
 }
@@ -146,6 +148,7 @@ void Farm::mqttReconnect()
   if (_client.connect(clientId.c_str()))
   {
     Serial.println("MQTT connected");
+    mqttRetryMs = 10000;
     publish("sensor/humidity/default", this->initHumidity);
     publish("sensor/temperature/default", this->initTemperate);
     subscription();
@@ -153,9 +156,10 @@ void Farm::mqttReconnect()
   }
   else
   {
+    mqttRetryMs = 60000;
     Serial.print("failed, rc=");
     Serial.print(_client.state());
-    Serial.println(" try again in 5 seconds");
+    Serial.println(" try again in 60 seconds");
   }
 }
 

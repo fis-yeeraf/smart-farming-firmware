@@ -62,6 +62,7 @@ private:
   void initDHT();
   void initHttp();
   void initTime();
+  void wifiReconnect();
 
   /* HTTP */
   void routes();
@@ -124,6 +125,7 @@ public:
   void publish(String topic, const char *payload);
   String _topicArrived;
   unsigned long lastReconnectAttempt = 0;
+  unsigned long mqttRetryMs = 10000; // 10 s after success, 60 s after a failed connect
 
   void setHumidity(float hum);
   void setTemperature(float temp);

@@ -3,45 +3,57 @@
 
 void Farm::initWiFi()
 {
-  Serial.print("\nConnecting to ");
-  Serial.println(ssid);
+  WiFi.persistent(false); // Don't save WiFi configuration in flash
+  WiFi.mode(WIFI_AP_STA); // own AP always up, so the page is reachable without a router
+  WiFi.softAP(AP_SSID, AP_PASSWORD);
+  Serial.printf("\nAP %s at %s\n", AP_SSID, WiFi.softAPIP().toString().c_str());
 
-  WiFi.persistent(false); // Don't save WiFi configuration in flash - optional
-  WiFi.mode(WIFI_STA);
-  WiFi.disconnect();
+  for (auto &key : wifikeys)
+    WiFiMulti.addAP(key.ssid, key.password);
+  WiFi.setAutoReconnect(true);
 
-  WiFiMulti.addAP(wifikeys[0].ssid, wifikeys[0].password);
-  WiFiMulti.addAP(wifikeys[1].ssid, wifikeys[1].password);
-  WiFiMulti.addAP(wifikeys[2].ssid, wifikeys[2].password);
-  WiFiMulti.addAP(wifikeys[3].ssid, wifikeys[3].password);
-  WiFiMulti.addAP(wifikeys[4].ssid, wifikeys[4].password);
+  initTime(); // sets TZ; SNTP syncs whenever internet shows up
 
-  // WiFi.begin(ssid, password);
-
-  while (WiFiMulti.run(connectTimeoutMs) != WL_CONNECTED)
-  {
-    static double previousTime = millis();
-    double currentTime = millis() - previousTime;
-    if (currentTime >= 10000)
-    {
-      wifiAP();
-      break;
-    }
-    Serial.print(".");
-    delay(500);
-  }
-  if (WiFi.status() == WL_CONNECTED)
+  Serial.print("Connecting to router");
+  if (WiFiMulti.run(connectTimeoutMs) == WL_CONNECTED) // one try at boot; loop() retries without blocking
   {
     randomSeed(micros());
-    Serial.printf("\nWiFi connected ssid %s ", WiFi.SSID().c_str());
-    Serial.println("IP address: ");
-    Serial.println(WiFi.localIP());
-    initTime();
+    Serial.printf("\nWiFi connected ssid %s IP %s\n", WiFi.SSID().c_str(), WiFi.localIP().toString().c_str());
   }
+  else
+    Serial.println("\nNo router, AP only for now");
 
-  if (MDNS.begin(HOSTNAME, WiFi.localIP()))
-  {
+  if (MDNS.begin(HOSTNAME))
     Serial.printf("DNS started at: %s.local\n", HOSTNAME);
+}
+
+// Non-blocking STA retry: async scan every 5 min while disconnected, then join the first known SSID.
+void Farm::wifiReconnect()
+{
+  if (WiFi.status() == WL_CONNECTED)
+    return;
+  static unsigned long lastScan = 0;
+  int n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_RUNNING)
+    return;
+  if (n >= 0)
+  {
+    for (int i = 0; i < n; i++)
+      for (auto &key : wifikeys)
+        if (WiFi.SSID(i) == key.ssid)
+        {
+          Serial.printf("Joining %s\n", key.ssid);
+          WiFi.begin(key.ssid, key.password);
+          WiFi.scanDelete();
+          return;
+        }
+    WiFi.scanDelete();
+    return;
+  }
+  if (lastScan == 0 || millis() - lastScan > 300000)
+  {
+    lastScan = millis();
+    WiFi.scanNetworks(/*async=*/true, /*hidden=*/false);
   }
 }
 
