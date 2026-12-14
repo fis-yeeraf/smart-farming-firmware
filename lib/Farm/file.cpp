@@ -152,7 +152,13 @@ void Farm::mergeConfig(JsonObjectConst incoming)
   DynamicJsonDocument config = stagedConfig();
   for (JsonPairConst kv : incoming)
     config[kv.key()] = kv.value();
+  MODE before = isMode;
   bindConfig(config);
+  if (isMode != before)
+  {
+    off("PUMP");
+    slotNow = false;
+  }
   saveConfig(toJson(config), false);
   configStr = "";
   readyToSave = false;

@@ -14,6 +14,8 @@
 #include "FS.h"
 #include <LittleFS.h>
 #include <MistSlots.h>
+#include <coredecls.h> // settimeofday_cb
+#include <sys/time.h>
 
 #define CONFIG_FILENAME F("/config.json")
 #define TIMEZONE 7 * 3600
@@ -133,6 +135,18 @@ public:
   float readHumidity();
   boolean checkTemperature();
   boolean checkHumidity();
+  bool sensorOk(); // true only after the last temperature and humidity reads both succeeded
+
+  /* TIME */
+  bool ntpSynced = false;
+  bool timeKnown();
+  bool setTimeFromClient(time_t epoch); // ignored once NTP has synced
+
+  /* TIMER MODE */
+  bool slotNow = false; // a misting slot is active right now
+  void runAutoRule();
+  void runTimerMode();
+  bool isOn(const char *relayName);
 
   /* RELAY */
   int pumpDistance = 5;   // default auto close 5 minuet;
@@ -187,6 +201,8 @@ protected:
   float initTemperate = 30;
   float temperature = 0;
   float humidity = 0;
+  bool tempOk = false;
+  bool humOk = false;
 
   RELAY_TYPE _relayType = ACTIVE_HIGH;
   Relay _relay[10];

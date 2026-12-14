@@ -57,7 +57,10 @@ void Farm::relayStatus()
         // Serial.printf(": %s\n", status ? "on" : "off");
         if (status)
         {
-          handleRelayAutoClose(_relay[i].relayName, i);
+          if (slotNow && strcmp(_relay[i].relayName, "PUMP") == 0)
+            currentTimeClose[i] = millis(); // a slot runs its full length; autoclose counts from slot end
+          else
+            handleRelayAutoClose(_relay[i].relayName, i);
           publish("relay/status/on", _relay[i].relayName);
         }
         else
@@ -172,4 +175,8 @@ void Farm::pumpOffWithValve(const char *pumpName, const char *valveName)
     previousTime = (millis() + 3000 - currentTime);
     off(pumpName);
   }
+}
+bool Farm::isOn(const char *relayName)
+{
+  return digitalRead(findRelayPin(relayName)) == HIGH;
 }
