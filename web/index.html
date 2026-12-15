@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>ควบคุมพ่นหมอก</title>
+<style>
+:root{--teal:#52BBB1;--deep:#006D7C;--pale:#B8E2DE;--ink:#000;--g5:#6b6b6b;--g3:#C7C7C7;--g1:#E5E5E5;--alert:#B7128D;--f:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Thai","Leelawadee UI",Tahoma,Helvetica,sans-serif}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font:400 17px/1.5 var(--f);color:var(--ink);background:#fff;caret-color:var(--deep)}
+::selection{background:var(--pale);color:var(--ink)}
+main{max-width:34rem;margin:0 auto;padding:0 16px 48px}
+h1{font-size:17px;font-weight:700;margin:0}
+h2{font-size:24px;font-weight:700;line-height:1.2;margin:0 0 16px}
+section{padding:32px 0;border-top:1px solid var(--g1)}
+.bar{display:flex;justify-content:space-between;align-items:baseline;padding:16px 0}
+.clock{font-size:17px;font-variant-numeric:tabular-nums;color:var(--g5)}
+.clock b{color:var(--ink);font-weight:700}
+.warn{background:var(--alert);color:#fff;padding:12px 16px;margin:0 0 8px;font-weight:700}
+.warn small{display:block;font-weight:400;font-size:15px}
+.warn[hidden]{display:none}
+.read{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--g1)}
+.read>div{padding:16px 0}
+.read>div+div{border-left:1px solid var(--g1);padding-left:16px}
+.num{font-size:48px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.num span{font-size:20px;font-weight:400;color:var(--g5);margin-left:4px}
+.lbl{font-size:15px;color:var(--g5);margin-top:8px}
+.pump{display:flex;align-items:center;gap:12px;padding:16px;margin-top:16px;border-top:1px solid var(--g1);border-bottom:1px solid var(--g1);font-weight:700}
+.pump.on{background:var(--teal)}
+.dot{width:14px;height:14px;border:2px solid var(--ink);flex:none}
+.on .dot{background:var(--ink)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--deep)}
+button{font:inherit;cursor:pointer;border:0;border-radius:0;min-height:52px;padding:8px 12px;transition:background-color .15s ease,color .15s ease}
+button:focus-visible,input:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+.seg button{background:#fff;color:var(--deep);font-weight:700;line-height:1.2}
+.seg button+button{border-left:1px solid var(--deep)}
+.seg button small{display:block;font-weight:400;font-size:13px}
+.seg button[aria-pressed=true]{background:var(--deep);color:#fff}
+.hint{color:var(--g5);font-size:15px;margin:12px 0 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.btn{background:var(--deep);color:#fff;font-weight:700;width:100%}
+.btn.alt{background:#fff;color:var(--deep);border:1px solid var(--deep)}
+.btn:hover:not(:disabled){background:#00525d;color:#fff}
+.btn:disabled{background:var(--g1);color:var(--g5);border-color:var(--g1);cursor:not-allowed}
+.day{position:relative;height:36px;background:var(--g1);margin:0 0 4px}
+.day i{position:absolute;top:0;bottom:0;min-width:6px;background:var(--deep)}
+.day b{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;background:var(--ink)}
+.ticks{display:flex;justify-content:space-between;font-size:13px;color:var(--g5);font-variant-numeric:tabular-nums;margin-bottom:24px}
+.slot{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--g1)}
+.slot label.chk{display:flex;align-items:center;gap:8px;min-height:48px;font-weight:700;font-variant-numeric:tabular-nums}
+input[type=checkbox]{width:24px;height:24px;margin:0;accent-color:var(--deep)}
+input[type=time],input[type=number]{font:inherit;font-variant-numeric:tabular-nums;min-height:48px;padding:8px;border:1px solid var(--g3);border-radius:0;background:#fff;color:var(--ink);width:100%}
+input:disabled{color:var(--g5);background:#f6f6f6}
+.dur{display:flex;align-items:center;gap:6px;color:var(--g5);font-size:15px}
+.dur input{width:5.5em}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fields label{display:block;font-size:15px;color:var(--g5)}
+.fields label input{margin-top:4px}
+.bad{outline:3px solid var(--alert);outline-offset:-1px}
+.save{margin-top:32px}
+#msg{min-height:1.5em;margin:12px 0 0;font-weight:700}
+#msg.err{color:var(--alert)}
+@media (prefers-reduced-motion:reduce){button{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<div class="bar"><h1>ควบคุมพ่นหมอก</h1><div class="clock">เวลาบอร์ด <b id="clock">--:--</b></div></div>
+<p class="warn" id="wNet" hidden>ติดต่อบอร์ดไม่ได้<small>ตรวจว่ามือถือต่อ WiFi “SMART FARMING”</small></p>
+<p class="warn" id="wTime" hidden>บอร์ดยังไม่รู้เวลา<small>ตารางพ่นหมอกยังไม่ทำงาน หน้านี้จะส่งเวลาจาก<span style="white-space:nowrap">มือถือ</span>ให้อัตโนมัติ</small></p>
+<p class="warn" id="wSensor" hidden>เซนเซอร์ผิดปกติ<small>หยุดพ่นตามความชื้น/อุณหภูมิ ตารางเวลายังทำงานปกติ</small></p>
+
+<div class="read">
+<div><div class="num" id="hum">--<span>%</span></div><div class="lbl">ความชื้นอากาศ</div></div>
+<div><div class="num" id="temp">--<span>°C</span></div><div class="lbl">อุณหภูมิ</div></div>
+</div>
+<div class="pump" id="pump"><span class="dot"></span><span id="pumpTxt">ปั๊ม: —</span></div>
+
+<section>
+<h2>โหมด</h2>
+<div class="seg" role="group" aria-label="โหมด">
+<button type="button" data-mode="0" aria-pressed="false">สั่งเอง<small>MANUAL</small></button>
+<button type="button" data-mode="1" aria-pressed="false">อัตโนมัติ<small>AUTO</small></button>
+<button type="button" data-mode="2" aria-pressed="false">ตั้งเวลา<small>TIMER</small></button>
+</div>
+<p class="hint" id="modeHint"></p>
+<div class="row2">
+<button type="button" class="btn" id="pOn" disabled>เปิดปั๊ม</button>
+<button type="button" class="btn alt" id="pOff" disabled>ปิดปั๊ม</button>
+</div>
+</section>
+
+<form id="f" novalidate>
+<section>
+<h2>ตารางพ่นหมอกทุกวัน</h2>
+<div class="day" id="day" aria-hidden="true"></div>
+<div class="ticks" aria-hidden="true"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+<div id="slots"></div>
+<p class="hint">ตารางเวลาทำงานในโหมด “ตั้งเวลา” ช่วงเวลาอื่นจะพ่นตามเกณฑ์ด้านล่าง</p>
+</section>
+
+<section>
+<h2>เกณฑ์การพ่น</h2>
+<div class="fields">
+<label>พ่นเมื่อความชื้นต่ำกว่า (%)<input type="number" name="humidity" min="0" max="100" step="0.1" inputmode="decimal"></label>
+<label>หรืออุณหภูมิสูงกว่า (°C)<input type="number" name="temperature" min="0" max="60" step="0.1" inputmode="decimal"></label>
+<label>พ่นห่างกันอย่างน้อย (นาที)<input type="number" name="distance" min="0" max="1440" step="1" inputmode="numeric"></label>
+<label>ปิดเองหลังเปิด (นาที)<input type="number" name="autoclose" min="0" max="1440" step="1" inputmode="numeric"></label>
+</div>
+<button type="submit" class="btn save">บันทึกการตั้งค่า</button>
+<p id="msg" role="status"></p>
+</section>
+</form>
+</main>
+<script>
+var $=function(s){return document.querySelector(s)},S=null,dirty=false,TZ=7*3600;
+var HINT=['สั่งเปิด/ปิดปั๊มได้ด้วยปุ่มด้านล่าง','พ่นเมื่อความชื้นหรืออุณหภูมิเกินเกณฑ์','พ่นตามตารางเวลา และพ่นเพิ่มเมื่อเกินเกณฑ์'];
+var ERR={slots:'ตารางเวลาไม่ถูกต้อง (ระยะเวลา 1–120 นาที)',humidity:'ความชื้นต้องอยู่ระหว่าง 0–100',temperature:'อุณหภูมิต้องอยู่ระหว่าง 0–60',distance:'ระยะห่างต้องอยู่ระหว่าง 0–1440 นาที',autoclose:'เวลาปิดเองต้องอยู่ระหว่าง 0–1440 นาที'};
+var slotsEl=$('#slots');
+for(var i=0;i<4;i++)slotsEl.insertAdjacentHTML('beforeend','<div class="slot"><label class="chk"><input type="checkbox" name="on'+i+'">ช่อง '+(i+1)+'</label><input type="time" name="start'+i+'" aria-label="เวลาเริ่มช่อง '+(i+1)+'"><span class="dur"><input type="number" name="dur'+i+'" min="1" max="120" inputmode="numeric" aria-label="จำนวนนาทีช่อง '+(i+1)+'">นาที</span></div>');
+var F=$('#f');
+function pad(n){return(n<10?'0':'')+n}
+function hm(m){return pad(Math.floor(m/60))+':'+pad(m%60)}
+function api(path,body){return fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}).then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j})})}
+function drawDay(slots,now){
+  var h='';slots.forEach(function(s){if(!s.on)return;var a=s.start,b=s.start+s.dur;
+    h+='<i style="left:'+a/14.4+'%;width:'+(Math.min(b,1440)-a)/14.4+'%"></i>';
+    if(b>1440)h+='<i style="left:0;width:'+(b-1440)/14.4+'%"></i>'});
+  if(now!=null)h+='<b style="left:'+now/14.4+'%"></b>';
+  $('#day').innerHTML=h}
+function formSlots(){var a=[];for(var i=0;i<4;i++){var t=F['start'+i].value.split(':');a.push({on:F['on'+i].checked,start:t.length>1?+t[0]*60+ +t[1]:0,dur:+F['dur'+i].value})}return a}
+function fill(s){
+  s.slots.forEach(function(x,i){F['on'+i].checked=x.on;F['start'+i].value=hm(x.start);F['dur'+i].value=x.dur});
+  ['humidity','temperature','distance','autoclose'].forEach(function(k){F[k].value=s[k]});
+  syncSlots()}
+function syncSlots(){for(var i=0;i<4;i++){var d=!F['on'+i].checked;F['start'+i].disabled=d;F['dur'+i].disabled=d}}
+function render(s){
+  S=s;$('#wNet').hidden=true;
+  var now=null;
+  if(s.timeKnown){var d=new Date((s.epoch+TZ)*1000);now=d.getUTCHours()*60+d.getUTCMinutes();$('#clock').textContent=hm(now)}else $('#clock').textContent='--:--';
+  $('#wTime').hidden=s.timeKnown;$('#wSensor').hidden=s.sensorOk;
+  $('#hum').firstChild.nodeValue=s.hum==null?'--':s.hum.toFixed(0);
+  $('#temp').firstChild.nodeValue=s.temp==null?'--':s.temp.toFixed(1);
+  $('#pump').className='pump'+(s.pump?' on':'');$('#pumpTxt').textContent=s.pump?'ปั๊มกำลังพ่นหมอก':'ปั๊มปิดอยู่';
+  document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.mode===s.mode)});
+  $('#modeHint').textContent=HINT[s.mode]+(s.mode?' — ปุ่มปั๊มใช้ได้เฉพาะโหมด “สั่งเอง”':'');
+  $('#pOn').disabled=$('#pOff').disabled=s.mode!==0;
+  if(!dirty)fill(s);
+  drawDay(dirty?formSlots():s.slots,now)}
+function sendTime(){return api('/api/time',{epoch:Math.floor(Date.now()/1000)}).catch(function(){})}
+function lost(){
+  $('#wNet').hidden=false;$('#clock').textContent='--:--';var t=$('#day b');if(t)t.remove();$('#hum').firstChild.nodeValue='--';$('#temp').firstChild.nodeValue='--';
+  $('#pump').className='pump';$('#pumpTxt').textContent='ปั๊ม: —';
+  document.querySelectorAll('[data-mode]').forEach(function(b){b.setAttribute('aria-pressed',false)});
+  $('#pOn').disabled=$('#pOff').disabled=true}
+function poll(){api('/api/status').then(function(s){render(s);if(!s.timeKnown)sendTime()}).catch(lost)}
+function msg(t,err){var m=$('#msg');m.textContent=t;m.className=err?'err':''}
+document.querySelectorAll('[data-mode]').forEach(function(b){b.onclick=function(){api('/api/mode',{mode:+b.dataset.mode}).then(render).catch(lost)}});
+$('#pOn').onclick=function(){api('/api/pump',{on:true}).then(render).catch(poll)};
+$('#pOff').onclick=function(){api('/api/pump',{on:false}).then(render).catch(poll)};
+F.oninput=function(e){dirty=true;msg('');if(e.target.name&&e.target.name.indexOf('on')===0)syncSlots();e.target.classList.remove('bad');if(S)drawDay(formSlots(),null)};
+F.onsubmit=function(e){e.preventDefault();
+  var b={slots:formSlots()};['humidity','temperature','distance','autoclose'].forEach(function(k){b[k]=F[k].value===''?NaN:+F[k].value});
+  document.querySelectorAll('.bad').forEach(function(x){x.classList.remove('bad')});
+  api('/api/settings',b).then(function(s){dirty=false;render(s);msg('บันทึกแล้ว')}).catch(function(j){
+    if(j&&j.error){msg(ERR[j.error]||'ค่าที่กรอกไม่ถูกต้อง',1);if(j.error==='slots')document.querySelectorAll('#slots [name^=dur]').forEach(function(x){if(!(x.value>=1&&x.value<=120))x.classList.add('bad')});else if(F[j.error])F[j.error].classList.add('bad')}
+    else msg('บันทึกไม่สำเร็จ ติดต่อบอร์ดไม่ได้',1)})};
+sendTime().then(poll);
+setInterval(poll,3000);
+</script>
+</body>
+</html>

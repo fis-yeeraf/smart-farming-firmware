@@ -107,4 +107,16 @@ void Farm::routes()
   String prefixWifi = "/wifi";
   server.on(String(prefixWifi + "/list").c_str(), HTTP_GET, [this]()
             { this->scanWifiHandler(); });
+  server.on("/", HTTP_GET, [this]()
+            { handleIndex(); });
+  server.on("/api/status", HTTP_GET, [this]()
+            { handleStatus(); });
+  server.on("/api/time", HTTP_POST, [this]()
+            { handleTime(); });
+  server.on("/api/mode", HTTP_POST, [this]()
+            { handleMode(); });
+  server.on("/api/pump", HTTP_POST, [this]()
+            { handlePump(); });
+  server.on("/api/settings", HTTP_POST, [this]()
+            { handleSettings(); });
 }

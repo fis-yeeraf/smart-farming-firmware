@@ -33,26 +33,9 @@ void loop()
 {
   farm.loop();
   if (farm.isModeAuto())
-  {
-    bool checkTemp = farm.checkTemperature();
-    bool checkHum = farm.checkHumidity();
-    if (checkTemp || checkHum)
-    {
-      // farm.rgbOn(farm.RED_RGB);
-      static double previousTime = millis();
-      double currentTime = millis() - previousTime;
-      if (currentTime >= 60000 * farm.pumpDistance)
-      {
-        previousTime = (millis() + 60000 * (farm.pumpDistance + farm.relayAutoClose) - currentTime);
-        farm.on("PUMP");
-      }
-    }
-    else
-    {
-      // farm.rgbOn(farm.GREEN_RGB);
-      farm.off("PUMP");
-    }
-  }
+    farm.runAutoRule();
+  else if (farm.isModeTimer())
+    farm.runTimerMode();
   else
   {
     farm.readHumidity();

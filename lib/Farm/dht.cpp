@@ -31,6 +31,7 @@ float Farm::readTemperature()
     if (isnan(event.temperature))
     {
       Serial.println(F("Error reading temperature!"));
+      tempOk = false;
     }
     else
     {
@@ -39,6 +40,7 @@ float Farm::readTemperature()
       Serial.println(F("°C"));
       this->publish("sensor/temperature/get", event.temperature);
       this->temperature = event.temperature;
+      tempOk = true;
     }
   }
   return this->temperature;
@@ -56,6 +58,7 @@ float Farm::readHumidity()
     if (isnan(event.relative_humidity))
     {
       Serial.println(F("Error reading humidity!"));
+      humOk = false;
     }
     else
     {
@@ -64,6 +67,7 @@ float Farm::readHumidity()
       Serial.println(F("%"));
       this->publish("sensor/humidity/get", event.relative_humidity);
       this->humidity = event.relative_humidity;
+      humOk = true;
     }
   }
   return this->humidity;
@@ -71,7 +75,8 @@ float Farm::readHumidity()
 
 boolean Farm::checkTemperature()
 {
-  if (this->readTemperature() > this->initTemperate)
+  float t = this->readTemperature();
+  if (sensorOk() && t > this->initTemperate)
   {
     return true;
   }
@@ -79,9 +84,14 @@ boolean Farm::checkTemperature()
 }
 boolean Farm::checkHumidity()
 {
-  if (this->readHumidity() < this->initHumidity)
+  float h = this->readHumidity();
+  if (sensorOk() && h < this->initHumidity)
   {
     return true;
   }
   return false;
+}
+bool Farm::sensorOk()
+{
+  return tempOk && humOk;
 }

@@ -3,6 +3,8 @@
 void Farm::initMqtt()
 {
   _client.setServer(mqttServer, mqttPort);
+  _client.setSocketTimeout(2); // keep loop() responsive when there is no internet
+  _wiFiClient.setTimeout(2000);
   _client.setCallback([this](char *topic, byte *payload, unsigned int length)
                       { this->callback(topic, payload, length); });
 }
@@ -58,7 +60,12 @@ void Farm::callback(char *topic, byte *payload, unsigned int length)
   }
   if (arrived("config/set"))
   {
-    saveConfig(_message, false);
+    boolean err = false;
+    DynamicJsonDocument incoming = jsonParse((char *)payload, &err);
+    if (err || !incoming.is<JsonObject>())
+      Serial.println("config/set: expected a JSON object");
+    else
+      mergeConfig(incoming.as<JsonObjectConst>());
   }
 
   if (this->arrived("status/is_connected"))
@@ -114,12 +121,14 @@ void Farm::callback(char *topic, byte *payload, unsigned int length)
   }
 }
 
-DynamicJsonDocument Farm::jsonParse(const char *payload, boolean *error)
+DynamicJsonDocument Farm::jsonParse(char *payload, boolean *error)
 {
-  return jsonParse((char *)payload, error);
+  return jsonParse((const char *)payload, error);
 }
 
-DynamicJsonDocument Farm::jsonParse(char *payload, boolean *err)
+// Parses from a const pointer so ArduinoJson copies strings: the document must outlive
+// the source buffer (e.g. readConfigFile returns it after its String is freed).
+DynamicJsonDocument Farm::jsonParse(const char *payload, boolean *err)
 {
   DynamicJsonDocument reqJson(2048);
   auto error = deserializeJson(reqJson, payload);
@@ -127,8 +136,7 @@ DynamicJsonDocument Farm::jsonParse(char *payload, boolean *err)
   {
     Serial.print(F("deserializeJson() failed with code "));
     Serial.println(error.c_str());
-    boolean _error = true;
-    err = &_error;
+    *err = true;
   }
 
   return reqJson;
@@ -142,6 +150,7 @@ void Farm::mqttReconnect()
   if (_client.connect(clientId.c_str()))
   {
     Serial.println("MQTT connected");
+    mqttRetryMs = 10000;
     publish("sensor/humidity/default", this->initHumidity);
     publish("sensor/temperature/default", this->initTemperate);
     subscription();
@@ -149,9 +158,10 @@ void Farm::mqttReconnect()
   }
   else
   {
+    mqttRetryMs = 60000;
     Serial.print("failed, rc=");
     Serial.print(_client.state());
-    Serial.println(" try again in 5 seconds");
+    Serial.println(" try again in 60 seconds");
   }
 }
 

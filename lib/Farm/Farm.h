@@ -13,6 +13,9 @@
 #include <ESP8266WebServer.h>
 #include "FS.h"
 #include <LittleFS.h>
+#include <MistSlots.h>
+#include <coredecls.h> // settimeofday_cb
+#include <sys/time.h>
 
 #define CONFIG_FILENAME F("/config.json")
 #define TIMEZONE 7 * 3600
@@ -61,6 +64,7 @@ private:
   void initDHT();
   void initHttp();
   void initTime();
+  void wifiReconnect();
 
   /* HTTP */
   void routes();
@@ -93,6 +97,13 @@ public:
   void saveConfig(const String config, bool restart);
   void bindConfig(DynamicJsonDocument resJson);
   void updateConfig(CONFIG_KEY key, const char *value);
+  DynamicJsonDocument stagedConfig();
+  void stageConfig(JsonVariantConst doc);
+  void mergeConfig(JsonObjectConst incoming);
+
+  /* MISTING SLOTS */
+  Slot slots[SLOT_COUNT] = {DEFAULT_SLOT, DEFAULT_SLOT, DEFAULT_SLOT, DEFAULT_SLOT};
+  void setSlots(const Slot in[SLOT_COUNT]);
 
   void setMode(int mode);
   bool isModeManual();
@@ -116,6 +127,7 @@ public:
   void publish(String topic, const char *payload);
   String _topicArrived;
   unsigned long lastReconnectAttempt = 0;
+  unsigned long mqttRetryMs = 10000; // 10 s after success, 60 s after a failed connect
 
   void setHumidity(float hum);
   void setTemperature(float temp);
@@ -123,6 +135,18 @@ public:
   float readHumidity();
   boolean checkTemperature();
   boolean checkHumidity();
+  bool sensorOk(); // true only after the last temperature and humidity reads both succeeded
+
+  /* TIME */
+  bool ntpSynced = false;
+  bool timeKnown();
+  bool setTimeFromClient(time_t epoch); // ignored once NTP has synced
+
+  /* TIMER MODE */
+  bool slotNow = false; // a misting slot is active right now
+  void runAutoRule();
+  void runTimerMode();
+  bool isOn(const char *relayName);
 
   /* RELAY */
   int pumpDistance = 5;   // default auto close 5 minuet;
@@ -177,6 +201,8 @@ protected:
   float initTemperate = 30;
   float temperature = 0;
   float humidity = 0;
+  bool tempOk = false;
+  bool humOk = false;
 
   RELAY_TYPE _relayType = ACTIVE_HIGH;
   Relay _relay[10];
@@ -192,6 +218,18 @@ protected:
   // AsyncWebServer http;
   ESP8266WebServer server;
   void scanWifiHandler();
+
+  /* JSON API (web.cpp) */
+  void sendJson(int code, JsonVariantConst doc);
+  void sendError(int code, const char *field);
+  bool readBody(JsonDocument &doc);
+  void buildStatus(JsonObject root);
+  void handleIndex();
+  void handleStatus();
+  void handleTime();
+  void handleMode();
+  void handlePump();
+  void handleSettings();
 
   // TIME
   void timeNow();

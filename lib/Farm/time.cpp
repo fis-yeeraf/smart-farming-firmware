@@ -2,6 +2,8 @@
 
 void Farm::initTime()
 {
+  settimeofday_cb([this](bool fromSntp)
+                  { if (fromSntp) ntpSynced = true; });
   configTime(TIMEZONE, DST, "pool.ntp.org", "time.nist.gov");
 }
 
@@ -32,4 +34,17 @@ void Farm::timeNow()
     else
       Serial.println(localTime->tm_wday);
   }
+}
+bool Farm::timeKnown()
+{
+  return time(nullptr) > 1704067200; // after 2024-01-01
+}
+
+bool Farm::setTimeFromClient(time_t epoch)
+{
+  if (ntpSynced)
+    return false;
+  timeval tv = {epoch, 0};
+  settimeofday(&tv, nullptr);
+  return true;
 }
